@@ -651,7 +651,7 @@ const UI = {
   whyHelp:"Escriban los argumentos del equipo.", whyPh:"Es una crisis porque…",
   areasQ:"¿Qué áreas estarían involucradas?", areasHelp:"Seleccionen solo las áreas responsables de gestionar este caso.",
   areasResult:(on,tot,w)=>`${on} de ${tot} áreas responsables activadas${w?` · ${w} activada${w>1?"s":""} sin ser responsable${w>1?"s":""}`:""}.`,
-  cellGroup:"Equipo de crisis", supGroup:"Áreas de soporte", redo:"Volver a seleccionar", confirmAreas:n=>`Confirmar áreas (${n})`,
+  cellGroup:"Equipo de crisis", teamBtn:"Equipo de crisis completo", teamWhy:"Se activa siempre completo, con todos sus roles, ante cualquier crisis.", teamOk:"Bien activado", teamMiss:"Faltó activarlo", supGroup:"Áreas de soporte", redo:"Volver a seleccionar", confirmAreas:n=>`Confirmar áreas (${n})`,
   writeWhyFirst:"Escriban primero por qué es una crisis.",
   rOk:"Responsable · bien activada", rMiss:"Responsable · faltó activarla", rWrong:"No debía activarse", rFine:"Bien: no se activa",
   decisions:"Decisiones", eyebrowDec:n=>`Evento ${n} de 5 · Decisiones`, timerLab:m=>`Temporizador · ${m} minutos`,
@@ -734,7 +734,7 @@ const UI = {
   whyHelp:"Write down the team's reasoning.", whyPh:"This is a crisis because…",
   areasQ:"Which areas should be involved?", areasHelp:"Select only the areas responsible for managing this case.",
   areasResult:(on,tot,w)=>`${on} of ${tot} responsible areas activated${w?` · ${w} activated without being responsible`:""}.`,
-  cellGroup:"Crisis team", supGroup:"Support areas", redo:"Select again", confirmAreas:n=>`Confirm areas (${n})`,
+  cellGroup:"Crisis team", teamBtn:"Full crisis team", teamWhy:"It is always activated as a whole, with all its roles, in any crisis.", teamOk:"Correctly activated", teamMiss:"Not activated", supGroup:"Support areas", redo:"Select again", confirmAreas:n=>`Confirm areas (${n})`,
   writeWhyFirst:"First write why this is a crisis.",
   rOk:"Responsible · correctly activated", rMiss:"Responsible · not activated", rWrong:"Should not have been activated", rFine:"Correct: not activated",
   decisions:"Decisions", eyebrowDec:n=>`Event ${n} of 5 · Decisions`, timerLab:m=>`Timer · ${m} minutes`,
@@ -817,7 +817,7 @@ const UI = {
   whyHelp:"Escrevam os argumentos da equipe.", whyPh:"É uma crise porque…",
   areasQ:"Quais áreas estariam envolvidas?", areasHelp:"Selecionem apenas as áreas responsáveis por gerenciar este caso.",
   areasResult:(on,tot,w)=>`${on} de ${tot} áreas responsáveis ativadas${w?` · ${w} ativada${w>1?"s":""} sem ser responsáve${w>1?"is":"l"}`:""}.`,
-  cellGroup:"Equipe de crise", supGroup:"Áreas de apoio", redo:"Selecionar novamente", confirmAreas:n=>`Confirmar áreas (${n})`,
+  cellGroup:"Equipe de crise", teamBtn:"Equipe de crise completa", teamWhy:"É sempre ativada por completo, com todas as suas funções, em qualquer crise.", teamOk:"Ativada corretamente", teamMiss:"Faltou ativá-la", supGroup:"Áreas de apoio", redo:"Selecionar novamente", confirmAreas:n=>`Confirmar áreas (${n})`,
   writeWhyFirst:"Escrevam primeiro por que é uma crise.",
   rOk:"Responsável · ativada corretamente", rMiss:"Responsável · faltou ativá-la", rWrong:"Não deveria ser ativada", rFine:"Correto: não é ativada",
   decisions:"Decisões", eyebrowDec:n=>`Evento ${n} de 5 · Decisões`, timerLab:m=>`Cronômetro · ${m} minutos`,
@@ -890,10 +890,10 @@ function t(k, ...a){ const v = (UI[LANG] && UI[LANG][k] != null) ? UI[LANG][k] :
 const EVENT_BASE = [{id:"e1", n:1, min:10}, {id:"e2", n:2, min:10}, {id:"e3", n:3, min:0}, {id:"e4", n:4, min:12}, {id:"e5", n:5, min:13}];
 const ROLE_BASE = [
   {k:"alert", g:"cell", name:"Alert recipient", need:true}, {k:"gm", g:"cell", name:"Crisis leader", need:true},
-  {k:"deputy", g:"cell", name:"Crisis cell deputy", need:false}, {k:"comms", g:"cell", name:"Communication correspondent", need:true},
-  {k:"security", g:"cell", name:"Security", need:false}, {k:"logbook", g:"cell", name:"Logbook", need:false},
-  {k:"logistics", g:"cell", name:"Logistics facilitator", need:false}, {k:"situation", g:"cell", name:"Situation reporter", need:false},
-  {k:"dispatcher", g:"cell", name:"Info cell dispatcher", need:false},
+  {k:"deputy", g:"cell", name:"Crisis cell deputy", need:true}, {k:"comms", g:"cell", name:"Communication correspondent", need:true},
+  {k:"security", g:"cell", name:"Security", need:true}, {k:"logbook", g:"cell", name:"Logbook", need:true},
+  {k:"logistics", g:"cell", name:"Logistics facilitator", need:true}, {k:"situation", g:"cell", name:"Situation reporter", need:true},
+  {k:"dispatcher", g:"cell", name:"Info cell dispatcher", need:true},
   {k:"legal", g:"sup", name:"Legal", need:true}, {k:"hr", g:"sup", name:"HR", need:true}, {k:"finance", g:"sup", name:"Finance", need:false},
   {k:"it", g:"sup", name:"IT", need:false}, {k:"hse", g:"sup", name:"HSE", need:true}, {k:"fleet", g:"sup", name:"Fleet", need:true},
   {k:"supply", g:"sup", name:"Supply", need:false}, {k:"pv", g:"sup", name:"Pharmacovigilance", need:false}
@@ -956,6 +956,16 @@ let S = fresh();
 let PAST = [], DEL_ID = null, DEL_MSG = "";
 const A = k => S.roles.includes(k);
 const rv = r => r.need ? (A(r.k)?"good":"bad") : (A(r.k)?"bad":"good");
+/* El equipo de crisis se activa como un solo bloque (todos sus roles); las áreas de soporte, una por una */
+const CELL_KEYS = ROLE_BASE.filter(r=>r.g==="cell").map(r=>r.k);
+const teamOn = () => CELL_KEYS.every(A);
+function evalItems(){
+  const team = {k:"team", team:true, need:true, name:t("cellGroup"), on:teamOn()};
+  return [team, ...ROLES.filter(r=>r.g==="sup").map(r=>Object.assign({}, r, {on:A(r.k)}))];
+}
+const iv = r => r.need ? (r.on?"good":"bad") : (r.on?"bad":"good");
+const ivLab = (r,cap) => r.team ? (r.on?t("teamOk"):t("teamMiss")) : (r.on ? (r.need?t(cap?"aOkC":"aOk"):t(cap?"aWrongC":"aWrong")) : t(cap?"aMissC":"aMiss"));
+const selCount = () => (teamOn()?1:0) + ROLES.filter(r=>r.g==="sup" && A(r.k)).length;
 function emptyFisa(){ return {mode:null, hechos:{evaluacion:"",recopilacion:"",compartir:"",perimetro:""}, impactos:{cells:{}, evaluacion:""}, partes:[], plan:[]}; }
 function Q(ev){
   let q = S.qa[ev];
@@ -969,6 +979,8 @@ const has = t => !!(t && String(t).trim());
 /* Áreas involucradas: las activadas al inicio + las que se agregan después desde el plan de acción */
 function involved(){ const late = (S.lateAreas||[]).map(x=>x.k); return [...S.roles, ...late.filter(k=>!S.roles.includes(k))]; }
 function noAction(f){ return involved().filter(k=>!f.plan.some(p=>p.area===k && has(p.accion))); }
+/* Nombres para "Sin acción": si ningún rol del equipo de crisis tiene acción, se muestra como un solo bloque */
+function naNames(f){ const na = noAction(f); const allCell = CELL_KEYS.every(k=>na.includes(k)); return allCell ? [t("cellGroup"), ...na.filter(k=>!CELL_KEYS.includes(k)).map(k=>RN[k])] : na.map(k=>RN[k]); }
 const clip = (t,n) => { t = String(t||"").trim(); return t.length>n ? t.slice(0,n-1)+"…" : t; };
 function prevFisa(si){ if (si<=0) return null; const q = S.qa[STAGES[si-1].ev]; return q && q.fisa ? q.fisa : null; }
 function selImpacts(f){ return IMP_ROWS.flatMap(r=>IMP_COLS.map(c=>{ const x = f.impactos.cells[r.k+"|"+c.k]; return x && x.imp && has(x.text) ? {row:r.label, col:c.label, text:x.text} : null; })).filter(Boolean); }
@@ -1123,9 +1135,20 @@ function roleBtn(r){
   }
   return `<button class="${cls}" data-role="${r.k}" ${d?"disabled":""}><span class="dot"></span><span class="rt"><b>${esc(r.name)}</b><small>${esc(r.es)}</small>${extra}</span></button>`;
 }
+function teamBtn(){
+  const on = teamOn(), d = S.areasDone;
+  let cls = "role" + (on?" on":""), extra = "";
+  if (d){
+    const v = on?"good":"bad";
+    cls += " rv-"+v + (on?"":" miss");
+    extra = `<span class="rwhy"><span class="vd ${v}">${on?t("teamOk"):t("teamMiss")}</span>${t("teamWhy")}</span>`;
+  }
+  const names = ROLES.filter(r=>r.g==="cell").map(r=>esc(r.name)).join(" · ");
+  return `<button class="${cls}" data-team="1" style="grid-column:1/-1" ${d?"disabled":""}><span class="dot"></span><span class="rt"><b>${t("teamBtn")}</b><small>${names}</small>${extra}</span></button>`;
+}
 function renderCrisis(){
-  const ess = ROLES.filter(r=>r.need), essOn = ess.filter(r=>A(r.k)).length;
-  const wrong = ROLES.filter(r=>!r.need && A(r.k)).length;
+  const items = evalItems(), ess = items.filter(r=>r.need), essOn = ess.filter(r=>r.on).length;
+  const wrong = items.filter(r=>!r.need && r.on).length;
   return `<div class="head"><div><div class="eyebrow">${t("actEyebrow")}</div><h2>${t("isCrisis")}</h2></div><div class="when">${esc(EVENTS[0].when)}</div></div>
   <div class="two">
     <div class="card">
@@ -1137,12 +1160,12 @@ function renderCrisis(){
       <h3>${t("areasQ")}</h3>
       <p>${S.areasDone ? t("areasResult", essOn, ess.length, wrong) : t("areasHelp")}</p>
       <div class="rgroup">${t("cellGroup")}</div>
-      <div class="role-grid">${ROLES.filter(r=>r.g==="cell").map(roleBtn).join("")}</div>
+      <div class="role-grid">${teamBtn()}</div>
       <div class="rgroup">${t("supGroup")}</div>
       <div class="role-grid">${ROLES.filter(r=>r.g==="sup").map(roleBtn).join("")}</div>
       <div class="actions">${S.areasDone
         ? `<button class="btn ghost" id="redoAreas">${t("redo")}</button>`
-        : `<button class="btn pink" id="confirmAreas" ${S.roles.length && S.why.trim() ? "" : "disabled"}>${t("confirmAreas", S.roles.length)}</button><span class="hint" id="crisisHint">${S.why.trim() ? "" : t("writeWhyFirst")}</span>`}</div>
+        : `<button class="btn pink" id="confirmAreas" ${selCount() && S.why.trim() ? "" : "disabled"}>${t("confirmAreas", selCount())}</button><span class="hint" id="crisisHint">${S.why.trim() ? "" : t("writeWhyFirst")}</span>`}</div>
     </div>
   </div>`;
 }
@@ -1216,7 +1239,7 @@ function fisaBoard(f, n, mode){
   const c4 = item("plan","", t("planItem1"), plan.length>0, "")
     + item("plan","", t("planItem2"), plan.length>0 && plan.every(p=>has(p.persona)), "")
     + (plan.length ? `<ul class="fsel">${plan.map(p=>`<li><b>${esc(ro?p.accion:clip(p.accion,90))}</b><span class="who">${has(p.persona)?esc(p.persona):t("noOwner")}${p.area?` · ${esc(RN[p.area]||p.area)}`:""}</span></li>`).join("")}</ul>` : "")
-    + (()=>{ const na = noAction(f); return na.length ? `<p class="fnoact"><b>${t("noActionL")}</b> ${na.map(k=>esc(RN[k])).join(", ")}</p>` : `<p class="fnoact ok">${t("allHaveAction")}</p>`; })();
+    + (()=>{ const na = noAction(f); return na.length ? `<p class="fnoact"><b>${t("noActionL")}</b> ${naNames(f).map(esc).join(", ")}</p>` : `<p class="fnoact ok">${t("allHaveAction")}</p>`; })();
   const H = t("colH");
   return `<div class="fisa"><div class="fisa-top"><h3>${t("fisaTitle", n)}</h3><span class="hint">${t("fourPts")}</span></div>
     <div class="fisa-banner">${t("banner")}</div>
@@ -1238,7 +1261,7 @@ function lateAddHtml(ro){
   </details>`;
 }
 let LATE_OPEN = false;
-function refreshNoAction(f){ const el = document.querySelector("#modal .fnoact"); if (!el) return; const na = noAction(f); el.classList.toggle("ok", !na.length); el.innerHTML = na.length ? `<b>${t("noActionL")}</b> ${na.map(k=>esc(RN[k])).join(", ")}` : t("allHaveAction"); }
+function refreshNoAction(f){ const el = document.querySelector("#modal .fnoact"); if (!el) return; const na = noAction(f); el.classList.toggle("ok", !na.length); el.innerHTML = na.length ? `<b>${t("noActionL")}</b> ${naNames(f).map(esc).join(", ")}` : t("allHaveAction"); }
 function areaOptions(sel){ return involved().map(k=>`<option value="${k}" ${sel===k?"selected":""}>${esc(RN[k])}</option>`).join(""); }
 function renderModal(focusSel){
   const m = $("#modal"); if (!MOD){ m.hidden = true; return; }
@@ -1280,7 +1303,7 @@ function renderModal(focusSel){
         <select data-ma="${i}|area" aria-label="${t("area")}" ${dis}><option value="">${t("areaPh")}</option>${areaOptions(p.area)}</select>
         ${ro?"<span></span>":`<button class="rdel" data-madel="${i}" aria-label="${t("removeAction")}">${t("remove")}</button>`}</div>`).join("")}</div>
       ${ro?"":`<button class="btn ghost" data-maadd="1" style="margin-top:12px">${t("addAction")}</button>`}
-      <p class="fnoact ${na.length?"":"ok"}" style="margin-top:14px">${na.length?`<b>${t("noActionL")}</b> ${na.map(k=>esc(RN[k])).join(", ")}`:t("allHaveAction")}</p>
+      <p class="fnoact ${na.length?"":"ok"}" style="margin-top:14px">${na.length?`<b>${t("noActionL")}</b> ${naNames(f).map(esc).join(", ")}`:t("allHaveAction")}</p>
       ${lateAddHtml(ro)}`;
   } else if (MOD.kind==="prev"){
     title = t("prevTitle", evN(MOD.st-1));
@@ -1374,7 +1397,7 @@ function renderFinal(){
 function totalSeconds(){ const end = S.ended || Date.now(); return S.started ? (end - S.started)/1000 : 0; }
 function renderReport(){
   if (!S.ended){ S.ended = Date.now(); persist(true); }
-  const ess = ROLES.filter(r=>r.need), essOn = ess.filter(r=>A(r.k)).length;
+  const ess = evalItems().filter(r=>r.need), essOn = ess.filter(r=>r.on).length;
   const qsTime = STAGES.reduce((a,stg)=>a+(Q(stg.ev).used||0),0);
   const okPts = STAGES.reduce((a,stg)=>a+Q(stg.ev).checks.filter(Boolean).length,0), allPts = STAGES.reduce((a,stg)=>a+EVENTS[stg.ev].chk.length,0);
   const ans = a => `<div class="a ${has(a)?"":"empty"}">${has(a)?esc(a):t("noAnswer")}</div>`;
@@ -1389,7 +1412,7 @@ function renderReport(){
     <div class="rsec"><h3>${t("actTitle")}</h3>
       <div class="rq"><div class="q">${t("whyCrisis")}</div>${ans(S.why)}</div>
       <div class="rq"><div class="q">${t("areasSel")}</div>
-        <div class="area-recap">${ROLES.filter(r=>A(r.k)||r.need).map(r=>`<span class="${rv(r)}">${esc(r.name)} · ${A(r.k)?(r.need?t("aOk"):t("aWrong")):t("aMiss")}</span>`).join("")}</div>
+        <div class="area-recap">${evalItems().filter(r=>r.on||r.need).map(r=>`<span class="${iv(r)}">${esc(r.name)} · ${ivLab(r)}</span>`).join("")}</div>
       </div>
       ${(S.lateAreas||[]).length?`<div class="rq"><div class="q">${t("lateDuring")}</div><div class="a">${S.lateAreas.map(x=>`${esc(RN[x.k])} (${t("evShort", EVENTS[x.ev].n)})`).join(", ")}</div></div>`:""}
     </div>`;
@@ -1530,7 +1553,7 @@ function buildPdf(){
       lines(FISA_H.map(x=>[`${x.pre} ${x.b}`, f.hechos[x.k]])),
       lines([...(sel.length ? sel.map(x=>[`${x.row} · ${x.col}`, x.text]) : [[t("impsImportant"), t("noImpSel")]]), [t("probEval"), f.impactos.evaluacion]]),
       lines(partes.length ? partes.map(p=>[p.nombre, `${p.clase?CLASES.find(c=>c.k===p.clase).label:t("unclassified")} · ${t("inChargeOf", p.resp?(RN[p.resp]||p.resp):t("unassigned"))}`]) : [[t("colH")[2], t("noStake")]]),
-      lines([...(plan.length ? plan.map(p=>[p.accion, `${has(p.persona)?p.persona:t("noOwner")}${p.area?" · "+(RN[p.area]||p.area):""}`]) : [[t("actions"), t("noActions")]]), [t("noActionHdr"), noAction(f).length ? noAction(f).map(k=>RN[k]).join(", ") : t("noneAllHave")]])
+      lines([...(plan.length ? plan.map(p=>[p.accion, `${has(p.persona)?p.persona:t("noOwner")}${p.area?" · "+(RN[p.area]||p.area):""}`]) : [[t("actions"), t("noActions")]]), [t("noActionHdr"), noAction(f).length ? naNames(f).join(", ") : t("noneAllHave")]])
     ];
     const head = ()=>{
       ensure(30);
@@ -1611,7 +1634,7 @@ function buildPdf(){
   y = 72;
 
   /* indicadores */
-  const ess = ROLES.filter(r=>r.need), essOn = ess.filter(r=>A(r.k)).length;
+  const ess = evalItems().filter(r=>r.need), essOn = ess.filter(r=>r.on).length;
   const qsTime = STAGES.reduce((a,stg)=>a+(Q(stg.ev).used||0),0);
   const okPts = STAGES.reduce((a,stg)=>a+Q(stg.ev).checks.filter(Boolean).length,0);
   const allPts = STAGES.reduce((a,stg)=>a+EVENTS[stg.ev].chk.length,0);
@@ -1643,17 +1666,17 @@ function buildPdf(){
   qa(t("whyCrisis"), S.why);
   ensure(10);
   text(t("areasInv"), {bold:true, size:10.5, color:C.green}); y += 1.5;
-  const areas = ROLES.filter(r=>A(r.k)||r.need);
+  const areas = evalItems().filter(r=>r.on||r.need);
   const colW = CW/2;
   for (let i=0;i<areas.length;i+=2){
     ensure(7);
     [areas[i], areas[i+1]].forEach((r,j)=>{
       if (!r) return;
-      const x = M + j*colW, good = rv(r)==="good";
+      const x = M + j*colW, good = iv(r)==="good";
       doc.setFillColor(...(good?C.good:C.bad)); doc.circle(x+1.6, y+2.3, 1.3, "F");
       doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(...C.ink); doc.text(clean(r.name), x+5, y+3.3);
       doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...(good?C.good:C.bad));
-      doc.text(clean(A(r.k)?(r.need?t("aOkC"):t("aWrongC")):t("aMissC")), x+5, y+7);
+      doc.text(clean(ivLab(r,true)), x+5, y+7);
     });
     y += 10;
   }
@@ -1762,8 +1785,9 @@ document.addEventListener("click", async e=>{
     DEL_ID = null; renderIntro(); return;
   }
   if (bt.dataset.open){ const p = PAST.find(x=>x.id===bt.dataset.open); if (p){ applyLang(p.lang||"es"); S = Object.assign(fresh(), JSON.parse(JSON.stringify(p))); S.lang = LANG; if (S.step<0) S.step=0; render(); } return; }
+  if (bt.dataset.team){ if (S.areasDone) return; S.roles = teamOn() ? S.roles.filter(x=>!CELL_KEYS.includes(x)) : [...S.roles.filter(x=>!CELL_KEYS.includes(x)), ...CELL_KEYS]; persist(); const y=window.scrollY; render(); window.scrollTo({top:y}); return; }
   if (bt.dataset.role){ if (S.areasDone) return; const k=bt.dataset.role; S.roles = A(k) ? S.roles.filter(x=>x!==k) : [...S.roles,k]; persist(); const y=window.scrollY; render(); window.scrollTo({top:y}); return; }
-  if (bt.id==="confirmAreas"){ if (!S.roles.length || !S.why.trim()) return; S.areasDone = true; persist(true); const y=window.scrollY; render(); window.scrollTo({top:y}); return; }
+  if (bt.id==="confirmAreas"){ if (!selCount() || !S.why.trim()) return; S.areasDone = true; persist(true); const y=window.scrollY; render(); window.scrollTo({top:y}); return; }
   if (bt.id==="redoAreas"){ S.areasDone = false; persist(); const y=window.scrollY; render(); window.scrollTo({top:y}); return; }
   if (bt.id==="tstart" || bt.id==="tstart2") return toggleTimer();
   if (bt.id==="finishStage") return finishStage();
@@ -1787,7 +1811,7 @@ document.addEventListener("input", e=>{
   const el = e.target, d = el.dataset || {};
   if (d.bind==="why"){
     S.why = el.value; persist();
-    const b = $("#confirmAreas"); if (b) b.disabled = !(S.roles.length && S.why.trim());
+    const b = $("#confirmAreas"); if (b) b.disabled = !(selCount() && S.why.trim());
     const h = $("#crisisHint"); if (h) h.textContent = S.why.trim() ? "" : t("writeWhyFirst");
     renderFoot(); return;
   }
@@ -1860,6 +1884,7 @@ loadLocalPast(); if (S.step<0) renderIntro();
   }catch(e){}
 })();
 </script>
+
 
 </body>
 </html>
